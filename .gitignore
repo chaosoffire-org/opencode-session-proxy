@@ -1,0 +1,14 @@
+/opencode-session-proxy
+/dist/
+/.omo/
+/.scratch/
+*.test
+*.out
+coverage.*
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/

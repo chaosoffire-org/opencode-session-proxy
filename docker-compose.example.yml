@@ -1,0 +1,38 @@
+services:
+  opencode-session-proxy:
+    build: .
+    image: opencode-session-proxy:local
+    restart: unless-stopped
+    environment:
+      LISTEN_ADDR: ":8080"
+      # Point this at the OpenCode Go base; clients keep their API path.
+      UPSTREAM: "https://opencode.ai/inference/go"
+      SESSION_SOURCE: "auto"
+      OPENCODE_USER_AGENT: "opencode/1.19.6"
+      OPENCODE_CLIENT: "cli"
+    expose:
+      - "8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "/opencode-session-proxy", "-health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Do not publish this port to the internet. Attach the proxy to an internal
+    # network and point the OpenCode base URL at:
+    #   http://opencode-session-proxy:8080
+    #
+    # For a local smoke test only:
+    # ports:
+    #   - "127.0.0.1:8080:8080"
