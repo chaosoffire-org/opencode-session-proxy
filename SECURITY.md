@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The `0.1.x` line is the only supported release line for now.
+The `0.2.x` line is the only supported release line for now.
 
 ## Reporting a vulnerability
 

@@ -1,18 +1,25 @@
 # Contributing
 
-Thanks for taking a look. This project is intentionally small and dependency
-free; changes should keep it that way.
+Thanks for taking a look. This project is intentionally small; changes should
+keep it that way.
 
 ## Requirements
 
-- Go 1.24 or newer.
-- No third-party Go modules, test libraries, or code generators.
+- Go 1.27 or newer.
+- Dependencies are limited to the approved set already pinned in `go.mod` and
+  `go.sum`: Cobra, pflag, mousetrap on Windows, and the build-tagged
+  documentation pins in `tools.go` (`go-md2man` and `go.yaml.in/yaml/v3`). The
+  test-only `check.v1` module is excluded from the build graph. Do not add other
+  third-party modules, test libraries, or code generators without agreeing on a
+  policy change first.
 - No live network calls in the test suite. `httptest` loopback and fake
   transports are fine; the real OpenCode gateway is not.
 
 ## Development
 
 ```bash
+go mod download
+go mod verify
 gofmt -l .
 go vet ./...
 go test -race -count=1 -shuffle=on ./...
@@ -43,12 +50,16 @@ go test -run=^$ -fuzz=FuzzBufferBody -fuzztime=10s -fuzzminimizetime=0 ./interna
 - Client requests are not buffered. The body is buffered only when the policy
   must decide between a derived and a fallback session.
 - Passthrough path matching is case-sensitive and segment-aware.
+- CLI flags use pflag double-dash syntax and stay bound to `config.Values`.
 - Logs never include bodies, credentials, query strings, full client session
   values, or full User-Agent strings.
-- `go.mod` stays free of `require` entries.
+- `go.mod` and `go.sum` stay limited to the approved dependency set. Run
+  `go mod tidy` and `go mod verify` after changing dependencies.
 
 ## Pull requests
 
 Keep changes focused. Add or migrate tests with the code, update the README
 when behavior or configuration changes, and note any deliberate deviation in
 the description. Security-sensitive changes should explain the threat model.
+Dependabot proposes weekly updates for the approved Go module set, GitHub
+Actions, and Docker base images; review them against this policy.

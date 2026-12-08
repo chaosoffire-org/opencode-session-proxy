@@ -4,6 +4,43 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- Cobra-based command-line layer in `internal/cli`, with flags bound to
+  `config.Values` and configuration split into `BaseDefaults`, `ApplyEnv`, and
+  `Validate`.
+- Dependencies on `github.com/spf13/cobra` v1.10.2 and
+  `github.com/spf13/pflag` v1.1.0, plus `github.com/inconshreveable/mousetrap`
+  v1.1.0 on Windows, pinned in `go.mod` and verified with `go.sum`.
+- Cobra's optional documentation dependencies are pinned to
+  `github.com/cpuguy83/go-md2man/v2` v2.0.7 and `go.yaml.in/yaml/v3` v3.0.6
+  through a build-tagged `tools.go`; the stale test-only `gopkg.in/check.v1`
+  graph node is excluded.
+- Dependabot configuration for Go modules, GitHub Actions, and Docker base
+  images, with weekly update checks.
+
+### Changed
+
+- **Breaking:** long CLI flags now use pflag double-dash syntax: `--listen`,
+  `--upstream`, `--session-header`, `--session-source`,
+  `--opencode-user-agent`, `--opencode-client`, `--supported-user-agents`,
+  `--max-body-bytes`, `--upstream-response-header-timeout`,
+  `--shutdown-timeout`, and `--health`. Single-dash long flags such as
+  `-listen` are no longer accepted.
+- **Breaking:** the container and compose health check now runs
+  `/opencode-session-proxy --health`.
+- `app.Run` now takes a validated `config.Config`, and `app.HealthProbe` takes a
+  resolved listen address. Health mode still works without `UPSTREAM`.
+- Raised the Go toolchain to 1.27, updated the build image to
+  `golang:1.27-alpine` and the CA certificate stage to `alpine:3.25` (both
+  digest-pinned), and updated CI to `actions/checkout` v7.0.1 and
+  `actions/setup-go` v7.1.0 (both commit-pinned).
+- CI and the container build now download modules through the Go proxy and
+  verify `go.sum`; the zero-dependency gate is replaced by a dependency
+  allowlist.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
@@ -30,4 +67,5 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Multi-stage container image running as a non-root user on `scratch`.
 - Strict configuration validation, including a session-header denylist.
 
+[0.2.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.0
 [0.1.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.1.0

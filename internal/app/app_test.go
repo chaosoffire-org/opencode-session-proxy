@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -15,16 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/chaosoffire-org/opencode-session-proxy/internal/config"
 )
-
-func noEnv(string) (string, bool) { return "", false }
-
-func envMap(values map[string]string) func(string) (string, bool) {
-	return func(key string) (string, bool) {
-		value, ok := values[key]
-		return value, ok
-	}
-}
 
 type syncBuffer struct {
 	mu sync.Mutex
@@ -45,6 +37,20 @@ func (s *syncBuffer) String() string {
 
 func newTestLogger(logs io.Writer) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+}
+
+func mustConfig(t *testing.T, mutate func(*config.Values)) config.Config {
+	t.Helper()
+	values := config.BaseDefaults()
+	values.Upstream = "https://opencode.ai/inference/go"
+	if mutate != nil {
+		mutate(&values)
+	}
+	cfg, err := values.Validate()
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	return cfg
 }
 
 func waitForLogEntry(t *testing.T, logs *syncBuffer, msg string) map[string]any {
@@ -98,60 +104,15 @@ func healthyHandler() http.Handler {
 	})
 }
 
-func TestWantsHealthProbe(t *testing.T) {
-	for _, args := range [][]string{
-		{"-health"},
-		{"--health"},
-		{"-health", "-listen", "127.0.0.1:8080"},
-		{"--health", "-listen", "127.0.0.1:8080"},
-	} {
-		if !WantsHealthProbe(args) {
-			t.Fatalf("WantsHealthProbe(%v) = false", args)
-		}
-	}
-	for _, args := range [][]string{
-		nil,
-		{"-listen", "127.0.0.1:8080"},
-		{"-listen", "127.0.0.1:8080", "-health"},
-		{"-upstream", "-health"},
-		{"-healthcheck"},
-		{"-h"},
-		{"--health=true"},
-	} {
-		if WantsHealthProbe(args) {
-			t.Fatalf("WantsHealthProbe(%v) = true", args)
-		}
-	}
-}
-
 func TestHealthProbeSuccess(t *testing.T) {
 	port := startWildcardServer(t, healthyHandler())
 	var stderr bytes.Buffer
 
-	if code := HealthProbe([]string{"-health", "-listen", "0.0.0.0:" + port}, noEnv, &stderr); code != 0 {
+	if code := HealthProbe("0.0.0.0:"+port, &stderr); code != 0 {
 		t.Fatalf("HealthProbe = %d, stderr = %s", code, stderr.String())
 	}
 	if got := stderr.String(); got != "" {
 		t.Fatalf("stderr = %q, want empty", got)
-	}
-}
-
-func TestHealthProbeHonorsEnvAndFlagPrecedence(t *testing.T) {
-	port := startWildcardServer(t, healthyHandler())
-	var stderr bytes.Buffer
-
-	if code := HealthProbe([]string{"-health"}, envMap(map[string]string{
-		"LISTEN_ADDR": "0.0.0.0:" + port,
-	}), &stderr); code != 0 {
-		t.Fatalf("env listen: HealthProbe = %d, stderr = %s", code, stderr.String())
-	}
-
-	// The flag must win over a broken env value.
-	stderr.Reset()
-	if code := HealthProbe([]string{"-health", "-listen", "0.0.0.0:" + port}, envMap(map[string]string{
-		"LISTEN_ADDR": "127.0.0.1:1",
-	}), &stderr); code != 0 {
-		t.Fatalf("flag precedence: HealthProbe = %d, stderr = %s", code, stderr.String())
 	}
 }
 
@@ -161,7 +122,7 @@ func TestHealthProbeFailure(t *testing.T) {
 			http.Error(w, "unhealthy", http.StatusInternalServerError)
 		}))
 		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "-listen", "0.0.0.0:" + port}, noEnv, &stderr); code != 1 {
+		if code := HealthProbe("0.0.0.0:"+port, &stderr); code != 1 {
 			t.Fatalf("HealthProbe = %d, want 1 (stderr %q)", code, stderr.String())
 		}
 	})
@@ -175,14 +136,14 @@ func TestHealthProbeFailure(t *testing.T) {
 		_ = listener.Close()
 
 		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "-listen", addr}, noEnv, &stderr); code != 1 {
+		if code := HealthProbe(addr, &stderr); code != 1 {
 			t.Fatalf("HealthProbe = %d, want 1 (stderr %q)", code, stderr.String())
 		}
 	})
 
 	t.Run("non-numeric port", func(t *testing.T) {
 		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "-listen", "127.0.0.1:http"}, noEnv, &stderr); code != 1 {
+		if code := HealthProbe("127.0.0.1:http", &stderr); code != 1 {
 			t.Fatalf("HealthProbe = %d, want 1", code)
 		}
 		if !strings.Contains(stderr.String(), "invalid listen port") {
@@ -192,7 +153,7 @@ func TestHealthProbeFailure(t *testing.T) {
 
 	t.Run("invalid address", func(t *testing.T) {
 		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "-listen", "nope"}, noEnv, &stderr); code != 1 {
+		if code := HealthProbe("nope", &stderr); code != 1 {
 			t.Fatalf("HealthProbe = %d, want 1", code)
 		}
 		if !strings.Contains(stderr.String(), "invalid listen address") {
@@ -212,45 +173,13 @@ func TestHealthProbeFailure(t *testing.T) {
 			http.Redirect(w, r, target.URL, http.StatusFound)
 		}))
 		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "-listen", "0.0.0.0:" + port}, noEnv, &stderr); code != 1 {
+		if code := HealthProbe("0.0.0.0:"+port, &stderr); code != 1 {
 			t.Fatalf("HealthProbe = %d, want 1", code)
 		}
 		if got := followed.Load(); got != 0 {
 			t.Fatalf("redirect was followed %d times", got)
 		}
 	})
-
-	t.Run("unexpected arguments", func(t *testing.T) {
-		var stderr bytes.Buffer
-		if code := HealthProbe([]string{"-health", "extra"}, noEnv, &stderr); code != 1 {
-			t.Fatalf("HealthProbe = %d, want 1", code)
-		}
-	})
-}
-
-func TestHealthProbeHelp(t *testing.T) {
-	var stderr bytes.Buffer
-	if code := HealthProbe([]string{"-health", "-h"}, noEnv, &stderr); code != 0 {
-		t.Fatalf("HealthProbe = %d, want 0", code)
-	}
-	if !strings.Contains(stderr.String(), "usage: opencode-session-proxy -health") {
-		t.Fatalf("stderr = %q", stderr.String())
-	}
-}
-
-func TestRunConfigError(t *testing.T) {
-	logs := &syncBuffer{}
-	err := Run(context.Background(), nil, noEnv, newTestLogger(logs))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	var configErr *ConfigError
-	if !errors.As(err, &configErr) {
-		t.Fatalf("error type = %T, want *ConfigError", err)
-	}
-	if strings.Contains(logs.String(), "proxy listening") {
-		t.Fatalf("startup was logged despite a config error:\n%s", logs.String())
-	}
 }
 
 func TestRunListenerFailureDoesNotLogStartup(t *testing.T) {
@@ -260,11 +189,11 @@ func TestRunListenerFailureDoesNotLogStartup(t *testing.T) {
 	}
 	defer listener.Close()
 
+	cfg := mustConfig(t, func(values *config.Values) {
+		values.ListenAddr = listener.Addr().String()
+	})
 	logs := &syncBuffer{}
-	err = Run(context.Background(), []string{
-		"-upstream", "https://opencode.ai/inference/go",
-		"-listen", listener.Addr().String(),
-	}, noEnv, newTestLogger(logs))
+	err = Run(context.Background(), cfg, newTestLogger(logs))
 	if err == nil {
 		t.Fatal("expected a bind error")
 	}
@@ -277,16 +206,16 @@ func TestRunListenerFailureDoesNotLogStartup(t *testing.T) {
 }
 
 func TestRunServesHealthAndShutsDown(t *testing.T) {
+	cfg := mustConfig(t, func(values *config.Values) {
+		values.ListenAddr = "127.0.0.1:0"
+	})
 	logs := &syncBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- Run(ctx, []string{
-			"-upstream", "https://opencode.ai/inference/go",
-			"-listen", "127.0.0.1:0",
-		}, noEnv, newTestLogger(logs))
+		errCh <- Run(ctx, cfg, newTestLogger(logs))
 	}()
 
 	entry := waitForLogEntry(t, logs, "proxy listening")

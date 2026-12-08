@@ -1,6 +1,6 @@
 # opencode-session-proxy
 
-A small, dependency-free Go reverse proxy for OpenCode's inference gateway. It
+A small Go reverse proxy for OpenCode's inference gateway. It
 does exactly one job: **add a session header when the client did not send
 one**.
 
@@ -267,18 +267,18 @@ explicit empty value so Go's transport does not add its default fingerprint.
 Environment variables are read first; flags override them. Unset and
 explicitly empty values differ where noted.
 
-| Env / flag                                                               | Default              | Description                                                                                                   |
-| ------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `LISTEN_ADDR` / `-listen`                                                | `:8080`              | Listen address; must be `host:port` with a numeric port.                                                      |
-| `UPSTREAM` / `-upstream`                                                 | (required)           | Absolute `http`/`https` base URL. No userinfo, query, or fragment; trailing slashes are stripped.              |
-| `SESSION_SOURCE` / `-session-source`                                     | `auto`               | `auto` or `client`. No other values.                                                                          |
-| `SESSION_HEADER` / `-session-header`                                     | `x-opencode-session` | Primary session header. Must be non-empty and a valid HTTP token; restricted headers are rejected.            |
-| `OPENCODE_USER_AGENT` / `-opencode-user-agent`                           | `opencode/1.19.6`    | User-Agent used when normalizing a derived request.                                                           |
-| `OPENCODE_CLIENT` / `-opencode-client`                                   | `cli`                | `x-opencode-client` value. Unset means `cli`; explicitly empty disables it.                                   |
-| `SUPPORTED_USER_AGENT_PREFIXES` / `-supported-user-agents`               | list above           | Comma-separated prefixes to preserve. Unset uses the list; explicitly empty normalizes every derived request. |
-| `MAX_BODY_BYTES` / `-max-body-bytes`                                     | `33554432` (32 MiB)  | Maximum body buffered for derivation. Must be greater than 0 and at most 1 GiB.                               |
-| `UPSTREAM_RESPONSE_HEADER_TIMEOUT` / `-upstream-response-header-timeout` | `10m`                | Upstream response header timeout. Must be greater than 0.                                                     |
-| `SHUTDOWN_TIMEOUT` / `-shutdown-timeout`                                 | `10s`                | Graceful shutdown timeout. Must be greater than 0.                                                            |
+| Env / flag                                                                | Default              | Description                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `LISTEN_ADDR` / `--listen`                                                | `:8080`              | Listen address; must be `host:port` with a numeric port.                                                      |
+| `UPSTREAM` / `--upstream`                                                 | (required)           | Absolute `http`/`https` base URL. No userinfo, query, or fragment; trailing slashes are stripped.             |
+| `SESSION_SOURCE` / `--session-source`                                     | `auto`               | `auto` or `client`. No other values.                                                                          |
+| `SESSION_HEADER` / `--session-header`                                     | `x-opencode-session` | Primary session header. Must be non-empty and a valid HTTP token; restricted headers are rejected.            |
+| `OPENCODE_USER_AGENT` / `--opencode-user-agent`                           | `opencode/1.19.6`    | User-Agent used when normalizing a derived request.                                                           |
+| `OPENCODE_CLIENT` / `--opencode-client`                                   | `cli`                | `x-opencode-client` value. Unset means `cli`; explicitly empty disables it.                                   |
+| `SUPPORTED_USER_AGENT_PREFIXES` / `--supported-user-agents`               | list above           | Comma-separated prefixes to preserve. Unset uses the list; explicitly empty normalizes every derived request. |
+| `MAX_BODY_BYTES` / `--max-body-bytes`                                     | `33554432` (32 MiB)  | Maximum body buffered for derivation. Must be greater than 0 and at most 1 GiB.                               |
+| `UPSTREAM_RESPONSE_HEADER_TIMEOUT` / `--upstream-response-header-timeout` | `10m`                | Upstream response header timeout. Must be greater than 0.                                                     |
+| `SHUTDOWN_TIMEOUT` / `--shutdown-timeout`                                 | `10s`                | Graceful shutdown timeout. Must be greater than 0.                                                            |
 
 Invalid values are startup errors; there is no silent fallback to a default.
 `SESSION_HEADER` rejects restricted names such as `Authorization`,
@@ -306,13 +306,12 @@ Only `GET` and `HEAD` are allowed; other methods return 405. Responses are
 The container health check runs the binary itself:
 
 ```bash
-/opencode-session-proxy -health
+/opencode-session-proxy --health
 ```
 
-Health mode is selected when `-health` or `--health` is the first argument;
-`-listen` may follow.
+Health mode is selected by `--health`; `--listen` may follow.
 
-It honors `-listen` and `LISTEN_ADDR`, probes
+It honors `--listen` and `LISTEN_ADDR`, probes
 `http://<listen host>/-/healthz` with a 3-second client, does not follow
 redirects, maps wildcard hosts to `127.0.0.1`, and exits 0 or 1.
 
@@ -383,11 +382,25 @@ forces close if necessary.
 - Streaming responses (SSE) are flushed as they arrive. WebSocket upgrades are
   passed through by Go's reverse proxy and covered by a raw-upgrade test.
 
+## Dependencies
+
+The command-line layer uses [Cobra](https://github.com/spf13/cobra) and
+[pflag](https://github.com/spf13/pflag). Cobra also pulls in
+`github.com/inconshreveable/mousetrap` on Windows. A build-tagged `tools.go`
+pins Cobra's optional documentation dependencies (`go-md2man` and
+`go.yaml.in/yaml/v3`) without linking them into the proxy. Exact versions are
+pinned in `go.mod` and verified with `go.sum`; the test-only `check.v1` module
+is excluded from the build graph. Dependabot checks Go modules, GitHub Actions,
+and Docker base images weekly and proposes updates within this approved set.
+
 ## Development
 
-No third-party dependencies. Go 1.24 or newer.
+Go 1.27 or newer. Module downloads go through the Go proxy; CI and the container
+build verify `go.sum` instead of enforcing a zero-dependency policy.
 
 ```bash
+go mod download
+go mod verify
 gofmt -l .
 go vet ./...
 go test -race -count=1 -shuffle=on ./...

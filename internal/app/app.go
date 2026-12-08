@@ -1,18 +1,16 @@
-// Package app owns the process lifecycle: configuration, listener, server
-// timeouts, signals through a caller-provided context, graceful shutdown, and
-// the health-probe binary mode.
+// Package app owns the process lifecycle: listener, server timeouts, signals
+// through a caller-provided context, graceful shutdown, and the health-probe
+// binary mode.
 package app
 
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -21,32 +19,9 @@ import (
 	"github.com/chaosoffire-org/opencode-session-proxy/internal/proxy"
 )
 
-// ConfigError marks a configuration or usage failure so the command can exit
-// with status 2 instead of 1.
-type ConfigError struct {
-	Err error
-}
-
-func (e *ConfigError) Error() string {
-	if e == nil || e.Err == nil {
-		return "invalid configuration"
-	}
-	return e.Err.Error()
-}
-
-func (e *ConfigError) Unwrap() error { return e.Err }
-
-// Run loads configuration, binds the listener, serves until ctx is canceled,
-// and shuts down gracefully.
-func Run(ctx context.Context, args []string, lookupEnv func(string) (string, bool), logger *slog.Logger) error {
-	cfg, err := config.Load(args, lookupEnv)
-	if err != nil {
-		if errors.Is(err, config.ErrHelp) {
-			config.WriteUsage(os.Stdout)
-			return nil
-		}
-		return &ConfigError{Err: err}
-	}
+// Run binds the listener for an already validated configuration, serves until
+// ctx is canceled, and shuts down gracefully.
+func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -120,40 +95,14 @@ func Run(ctx context.Context, args []string, lookupEnv func(string) (string, boo
 	}
 }
 
-// WantsHealthProbe reports whether the first argument selects the
-// health-probe binary mode. Restricting it to the first argument avoids
-// treating a flag value (for example "-upstream -health") as a mode switch.
-func WantsHealthProbe(args []string) bool {
-	return len(args) > 0 && (args[0] == "-health" || args[0] == "--health")
-}
-
-// HealthProbe probes GET /-/healthz and returns a process exit code. It needs
-// only the listen address, not UPSTREAM or any credential.
-func HealthProbe(args []string, lookupEnv func(string) (string, bool), stderr io.Writer) int {
-	addr := config.DefaultListenAddr
-	if value, ok := lookupEnv("LISTEN_ADDR"); ok && strings.TrimSpace(value) != "" {
-		addr = strings.TrimSpace(value)
+// HealthProbe probes GET /-/healthz at the resolved listen address and returns
+// a process exit code. It needs only the listen address, not UPSTREAM or any
+// credential.
+func HealthProbe(addr string, stderr io.Writer) int {
+	if stderr == nil {
+		stderr = io.Discard
 	}
-
-	fs := flag.NewFlagSet("opencode-session-proxy", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	var health bool
-	fs.BoolVar(&health, "health", false, "run the health probe")
-	fs.StringVar(&addr, "listen", addr, "listen address")
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: opencode-session-proxy -health [-listen host:port]")
-	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			fs.Usage()
-			return 0
-		}
-		return 1
-	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "health: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
-		return 1
-	}
+	addr = strings.TrimSpace(addr)
 
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {

@@ -1,14 +1,14 @@
-# syntax=docker/dockerfile:1
-
 # Base images pinned by digest. Update both the tag and digest together.
-FROM golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191 AS build
+FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
-ENV GOPROXY=off GOTOOLCHAIN=local
+ENV GOTOOLCHAIN=local
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/opencode-session-proxy ./cmd/opencode-session-proxy
 
-FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab AS certs
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS certs
 RUN apk add --no-cache ca-certificates
 
 FROM scratch
@@ -19,5 +19,5 @@ EXPOSE 8080
 ENV LISTEN_ADDR=:8080
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD ["/opencode-session-proxy", "-health"]
+    CMD ["/opencode-session-proxy", "--health"]
 ENTRYPOINT ["/opencode-session-proxy"]
