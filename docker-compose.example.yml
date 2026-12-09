@@ -1,7 +1,9 @@
 services:
   opencode-session-proxy:
-    build: .
-    image: opencode-session-proxy:local
+    image: ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+    # To build locally from this checkout instead, comment out `image` and
+    # uncomment `build`.
+    # build: .
     restart: unless-stopped
     environment:
       LISTEN_ADDR: ":8080"

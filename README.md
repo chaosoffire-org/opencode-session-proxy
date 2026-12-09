@@ -342,6 +342,27 @@ escalation, listens on port 8080, and runs as UID/GID 10001. `STOPSIGNAL` is
 `SIGTERM`; shutdown waits up to `SHUTDOWN_TIMEOUT`, marks readiness as 503, then
 forces close if necessary.
 
+## Container image
+
+Multi-arch images for `linux/amd64` and `linux/arm64` are published to GitHub
+Container Registry:
+
+```bash
+docker pull ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e UPSTREAM=https://opencode.ai/inference/go \
+  ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+```
+
+The release tags are `v0.2.1`, `0.2.1`, `0.2`, and `latest`. Pin a version tag
+in production; `latest` is updated on every tag push.
+
+The package is expected to be public because it is published from this public
+repository. If GitHub shows it as private after the first push, a repository or
+organization admin must set it once in the package settings
+(**Danger Zone -> Change visibility -> Public**); subsequent pushes keep that
+visibility.
+
 ## Security and logging
 
 - The proxy stores no requests or responses and terminates no TLS.

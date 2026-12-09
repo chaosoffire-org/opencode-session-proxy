@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-09
+
+### Added
+
+- GHCR publishing workflow for `v*` tag pushes and manual dispatches, building
+  `linux/amd64` and `linux/arm64` images with OCI metadata labels and
+  `mode=max` provenance attestations.
+
+### Changed
+
+- Documented the published container image, tags, multi-arch support, and
+  expected public visibility of the GHCR package because it is published from
+  this public repository. If GitHub creates the package private, a repository
+  or organization admin must set visibility once in package settings;
+  subsequent pushes keep it.
+- `docker-compose.example.yml` now pulls
+  `ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1`; the local `build`
+  remains available as a comment.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
@@ -67,5 +86,6 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Multi-stage container image running as a non-root user on `scratch`.
 - Strict configuration validation, including a session-header denylist.
 
+[0.2.1]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.1
 [0.2.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.0
 [0.1.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.1.0
