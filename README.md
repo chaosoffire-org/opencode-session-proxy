@@ -348,13 +348,13 @@ Multi-arch images for `linux/amd64` and `linux/arm64` are published to GitHub
 Container Registry:
 
 ```bash
-docker pull ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+docker pull ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.2
 docker run --rm -p 127.0.0.1:8080:8080 \
   -e UPSTREAM=https://opencode.ai/inference/go \
-  ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+  ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.2
 ```
 
-The release tags are `v0.2.1`, `0.2.1`, `0.2`, and `latest`. Pin a version tag
+The release tags are `v0.2.2`, `0.2.2`, `0.2`, and `latest`. Pin a version tag
 in production; `latest` is updated on every tag push.
 
 The package is expected to be public because it is published from this public

@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-09
+
+### Changed
+
+- GHCR multi-arch publishing now cross-compiles `linux/amd64` and
+  `linux/arm64` in the Docker build stage on the native build platform. The
+  publish workflow no longer installs or uses QEMU; tags, OCI labels, and
+  `mode=max` provenance attestations are unchanged.
+- Updated the README and compose example to the `v0.2.2` image.
+
 ## [0.2.1] - 2026-12-09
 
 ### Added
@@ -86,6 +96,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Multi-stage container image running as a non-root user on `scratch`.
 - Strict configuration validation, including a session-header denylist.
 
+[0.2.2]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.2
 [0.2.1]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.1
 [0.2.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.2.0
 [0.1.0]: https://github.com/chaosoffire-org/opencode-session-proxy/releases/tag/v0.1.0

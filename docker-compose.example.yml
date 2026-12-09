@@ -1,6 +1,6 @@
 services:
   opencode-session-proxy:
-    image: ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.1
+    image: ghcr.io/chaosoffire-org/opencode-session-proxy:v0.2.2
     # To build locally from this checkout instead, comment out `image` and
     # uncomment `build`.
     # build: .
